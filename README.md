@@ -14,15 +14,14 @@ The code depends on golang. Gloang version 1.18 was tested, but it should work o
 In case GNU parallel is installed on the system, then the imputation of the 11 different genome regions (harbouring the 41 HirisPlex-S markers) can be run parallel.
 
 ### Installation and Building
-To install and build, ensure you have `go` and `make` installed. Clone (or `go get`) this repo into your `$GOPATH`:
+To install and build, ensure you have `go` and `make` installed. Clone this repo:
 ```sh
-go get github.com/zmaroti/aHISplex
+git clone https://github.com/zmaroti/aHISplex
+cd aHISplex
+make
+make install
 ```
 
-Enter the package directory and type
-```sh
-make
-```
 to build the command line tools, and install binaries and the precompiled reference data in the default user's local **~/bin/** directory. If the default install directory is unavailable, the Makefile has to be manually edited to change the *INST_DIR* variable to the place of installation.
 
 
