@@ -219,6 +219,43 @@ func classifSkin(arr []string) string {
     return "Invalid skin color"
 }
 
+// get the indexes of the column names from header
+// service may change column order or add extra fields, or remove fields (like last time)
+// so we can't expect fixed preset column indexes or order, better check it on the fly
+func getColIdxs(header, colNames []string) []int {
+    idxs := make([]int, len(colNames))
+
+    for colIdx, colName := range colNames {
+        var found bool
+        for headerIdx, headerName := range header {
+            if colName == headerName {
+                found = true
+
+                idxs[colIdx] = headerIdx
+                break
+            }
+        }
+
+        if !found {
+            fmt.Fprintf(os.Stderr, "Missing column %s in results file's header!", colName)
+            os.Exit(1)
+        }
+    }
+
+    return idxs
+}
+
+// get the data for columns based on colIdxs slice in the preset order
+func parseData(dataArr []string, colIdxs []int) []string {
+    data := make([]string, len(colIdxs))
+
+    for idx, colIdx := range colIdxs {
+        data[idx] = dataArr[colIdx]
+    }
+
+    return data
+}
+
 // reads the result file and classifies the eye, hair and skin colors based on the p values
 func classifResults(fn string, short bool) {
     inFile, err := os.Open(fn)
@@ -231,13 +268,24 @@ func classifResults(fn string, short bool) {
     scanner := bufio.NewScanner(inFile)
     scanner.Split(bufio.ScanLines)
 
+    // read header
     scanner.Scan()
-
     if scanner.Err() != nil {
         fmt.Fprintln(os.Stderr, err)
         os.Exit(1)
     }
 
+    arr := strings.Split(scanner.Text(), ",")
+
+    eyeIdxs           := getColIdxs(arr, []string{"PBlueEye", "PIntermediateEye","PBrownEye"})
+    hairIdxs          := getColIdxs(arr, []string{"PBlondHair", "PBrownHair", "PRedHair", "PBlackHair"})
+    hairLightDarkIdxs := getColIdxs(arr, []string{ "PLightHair", "PDarkHair"})
+    skinIdxs          := getColIdxs(arr, []string{"PVeryPaleSkin", "PPaleSkin", "PIntermediateSkin", "PDarkSkin", "PDarktoBlackSkin"})
+
+    // just for testing that header and data is consistent in col numbers
+    numCols := len(arr)
+
+    // print header
     if short {
         fmt.Println("sampleid,EyeColor,HairColor,SkinColor")
     } else {
@@ -245,20 +293,20 @@ func classifResults(fn string, short bool) {
     }
 
     for scanner.Scan() {
-        arr := strings.Split(scanner.Text(), ",")
+        arr = strings.Split(scanner.Text(), ",")
 
-        if len(arr) != 90 {
-            fmt.Fprintf(os.Stderr, "Invalid result line; 90 fields are expected, and only %d were found\n%s",
-                len(arr), scanner.Text())
+        if len(arr) != numCols {
+            fmt.Fprintf(os.Stderr, "Invalid result line; %d fields are expected, and only %d were found\n%s",
+                numCols, len(arr), scanner.Text())
 
             os.Exit(1)
         }
 
         var eyeColor, hairColor, skinColor string
-        
-        eyeColor  = classifEye(arr[42:45]) 
-        hairColor = classifHair(arr[53:57], arr[67:70])
-        skinColor = classifSkin(arr[73:78])
+
+        eyeColor  = classifEye(parseData(arr, eyeIdxs))
+        hairColor = classifHair(parseData(arr, hairIdxs), parseData(arr, hairLightDarkIdxs))
+        skinColor = classifSkin(parseData(arr, skinIdxs))
 
         if short {
             fmt.Printf("%s,%s,%s,%s\n", arr[0], eyeColor, hairColor, skinColor)
